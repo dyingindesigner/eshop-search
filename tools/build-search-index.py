@@ -213,7 +213,7 @@ def main():
             except (urllib.error.URLError,TimeoutError) as error:
                 # This is public data already deployed by this workflow, never the private export.
                 label=type(error).__name__+(' '+str(error.code) if isinstance(error,urllib.error.HTTPError) else '')
-                backup=urllib.request.Request('https://dyingindesigner.github.io/eshop-search/search-data/'+shop+'.json',headers={'User-Agent':'PublicSearchIndex/3.0.3','Cache-Control':'no-cache'})
+                backup=urllib.request.Request('https://dyingindesigner.github.io/eshop-search/search-data/'+shop+'.json',headers={'User-Agent':'PublicSearchIndex/3.0.4','Cache-Control':'no-cache'})
                 previous=last_good(shop,download(backup))
                 previous[1]['refreshFailure']=label
                 print('::warning::'+shop+' feed refresh failed ('+label+'); retained the last verified public index with its original timestamp.')
@@ -224,7 +224,7 @@ def main():
         target.with_suffix('.json.gz').write_bytes(gzip.compress(encoded,mtime=0))
         audit.update(jsonBytes=len(encoded),gzipBytes=len(gzip.compress(encoded)),generatedAt=feed['generatedAt'])
         audits.append(audit)
-    (args.output_dir/'index-manifest.json').write_text(json.dumps({'version':'3.0.3','shops':audits},ensure_ascii=False,indent=2),encoding='utf-8')
+    (args.output_dir/'index-manifest.json').write_text(json.dumps({'version':'3.0.4','shops':audits},ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps(audits,ensure_ascii=True))
 
 if __name__=='__main__':
