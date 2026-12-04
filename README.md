@@ -31,7 +31,7 @@ Full results use the shop's existing /vyhladavanie/ route with xsearch=1. The xs
 
 ## Checks and monitoring
 
-Every deployment runs Node/Python regression tests, then checks every public SKU and unique EAN on both new indexes. A failed build never publishes an incomplete pair. The Pages home shows generation times and validation totals; Actions summaries also report missing fields. Scheduled runs are every two hours, subject to GitHub queueing and the public-repository inactivity policy. Check Actions if the status page is stale; no separate alert subscription was created.
+Every deployment runs Node/Python regression tests, then checks every public SKU and unique EAN on both new indexes. A failed build never publishes an incomplete pair. If a shop feed download fails, a still-valid previous public index can be reused for at most 24 hours, with its original timestamp and a visible refresh warning; no private data or access restrictions are bypassed. The Pages home shows generation times and validation totals; Actions summaries also report missing fields. Scheduled runs are every two hours, subject to GitHub queueing and the public-repository inactivity policy. Check Actions if the status page is stale; no separate alert subscription was created.
 
 Missing catalogue specifications require manufacturer-backed source data. This release adds interpretation and conflict detection, not a bulk manufacturer certification of existing copy. Source facts, prices and categories are never copied between shops automatically.
 

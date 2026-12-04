@@ -37,5 +37,19 @@ class IndexTests(unittest.TestCase):
         self.assertEqual(builder.parameter('Menovitý prúd','16A'),('Menovitý prúd','16 A'))
         self.assertEqual(builder.parameter('Krytie (IP)','ip 44'),('Krytie','IP44'))
         self.assertNotEqual(builder.parameter('Príkon','10W')[0],builder.parameter('Výkon','10W')[0])
+    def test_last_good_public_data_preserves_age_and_rejects_stale_or_other_shop(self):
+        import json
+        now=dt.datetime(2026,12,4,8,tzinfo=dt.timezone.utc)
+        data,_=builder.build('ee',('<SHOP>'+self.item()+'</SHOP>').encode(),now)
+        restored,audit=builder.last_good('ee',json.dumps(data).encode(),now+dt.timedelta(hours=2))
+        self.assertEqual(restored['generatedAt'],data['generatedAt'])
+        self.assertTrue(audit['reusedLastGood'])
+        for shop,when in [('lightee',now),('ee',now+dt.timedelta(hours=25))]:
+            with self.assertRaises(ValueError):builder.last_good(shop,json.dumps(data).encode(),when)
+    def test_last_good_rejects_unallowlisted_fields(self):
+        import json
+        data,_=builder.build('ee',('<SHOP>'+self.item()+'</SHOP>').encode())
+        data['products'][0]['purchasePrice']=1
+        with self.assertRaises(ValueError):builder.last_good('ee',json.dumps(data).encode())
 
 if __name__=='__main__':unittest.main()

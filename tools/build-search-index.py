@@ -10,6 +10,8 @@ import re
 import unicodedata
 from html.parser import HTMLParser
 import urllib.request
+import urllib.error
+import time
 import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
@@ -153,6 +155,41 @@ def build(shop, body, now=None):
         withMinimumOrder=sum(p['minOrder'] is not None and p['minOrder'] > 1 for p in products))
     return feed,audit
 
+def last_good(shop, body, now=None):
+    """Only a previously published, still-fresh public index may be reused."""
+    now = now or dt.datetime.now(dt.timezone.utc)
+    data=json.loads(body)
+    if data.get('shop')!=shop or data.get('origin')!=ORIGINS[shop] or data.get('format')!='eshop-search-v3':
+        raise ValueError('Last-good index identity mismatch')
+    generated=dt.datetime.fromisoformat(data['generatedAt'])
+    if generated.tzinfo is None or not dt.timedelta(minutes=-5)<=now-generated<=dt.timedelta(hours=24):
+        raise ValueError('Last-good index is outside the freshness window')
+    rows=data.get('products',[])
+    if not rows or len(rows)>50000 or any(set(p)!=ALLOWED or not safe_url(p.get('url'),ORIGINS[shop]) for p in rows):
+        raise ValueError('Last-good index is not allowlisted public data')
+    audit=dict(shop=shop,inputProducts=None,publicProducts=len(rows),omitted={},internalNotesRemoved=0,
+        withShortDescription=sum(bool(p['shortDescription']) for p in rows),withDescription=sum(bool(p['description']) for p in rows),
+        withParameters=sum(bool(p['params']) for p in rows),publicFields=sorted(ALLOWED),
+        missingShortDescription=sum(not p['shortDescription'] for p in rows),missingDescription=sum(not p['description'] for p in rows),
+        missingParameters=sum(not p['params'] for p in rows),withMinimumOrder=sum(p['minOrder'] is not None and p['minOrder']>1 for p in rows),
+        reusedLastGood=True,sourceGeneratedAt=data['generatedAt'])
+    return data,audit
+
+def download(request):
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request,timeout=60) as response:
+                if response.url.split('?')[0]!=request.full_url.split('?')[0]:
+                    raise ValueError('Source redirected unexpectedly')
+                body=response.read(100000001)
+            if len(body)>100000000: raise ValueError('Source too large')
+            return body
+        except urllib.error.HTTPError as error:
+            if error.code not in {429,500,502,503,504} or attempt==2: raise
+        except (urllib.error.URLError,TimeoutError):
+            if attempt==2: raise
+        time.sleep([3,10][attempt])
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--source-dir',type=Path)
@@ -161,6 +198,7 @@ def main():
     args.output_dir.mkdir(parents=True,exist_ok=True)
     audits=[]
     for shop in ORIGINS:
+        previous=None
         if args.source_dir:
             body=(args.source_dir/(shop+'-marketing.xml')).read_bytes()
         else:
@@ -170,11 +208,16 @@ def main():
             if u.scheme+'://'+u.netloc!=ORIGINS[shop] or u.path!='/export/productsMarketing.xml' or 'visibilityId=1' not in u.query.split('&'):
                 raise ValueError('Only the approved visible-only shop marketing source is allowed')
             request=urllib.request.Request(url,headers={'User-Agent':'PublicSearchIndex/2.0'})
-            with urllib.request.urlopen(request,timeout=90) as response:
-                if urlsplit(response.url).netloc!=u.netloc: raise ValueError('Source redirected to another shop')
-                body=response.read(100000001)
-            if len(body)>100000000: raise ValueError('Source too large')
-        feed,audit=build(shop,body)
+            try:
+                body=download(request)
+            except (urllib.error.URLError,TimeoutError) as error:
+                # This is public data already deployed by this workflow, never the private export.
+                label=type(error).__name__+(' '+str(error.code) if isinstance(error,urllib.error.HTTPError) else '')
+                backup=urllib.request.Request('https://dyingindesigner.github.io/eshop-search/search-data/'+shop+'.json',headers={'User-Agent':'PublicSearchIndex/3.0.2','Cache-Control':'no-cache'})
+                previous=last_good(shop,download(backup))
+                previous[1]['refreshFailure']=label
+                print('::warning::'+shop+' feed refresh failed ('+label+'); retained the last verified public index with its original timestamp.')
+        feed,audit=previous if previous else build(shop,body)
         target=args.output_dir/(shop+'.json')
         encoded=json.dumps(feed,ensure_ascii=False,separators=(',',':')).encode('utf-8')
         temp=target.with_suffix('.json.tmp');temp.write_bytes(encoded);temp.replace(target)
