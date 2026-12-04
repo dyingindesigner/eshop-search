@@ -3,7 +3,7 @@
  const shop=script.dataset.shop,origins={ee:'https://www.elektroenergy.sk',lightee:'https://www.lightee.sk'};if(!origins[shop])return;
  const preview=script.dataset.preview==='true';if(!preview&&location.origin!==origins[shop])return;
  const feed=new URL(script.dataset.feed||'',location.origin);if(!script.dataset.feed||/SEM_VLOZIT/.test(script.dataset.feed)||!(feed.origin===location.origin||feed.protocol==='https:'&&(feed.origin===new URL(script.src).origin||feed.origin===script.dataset.indexOrigin&&feed.hostname.endsWith('.github.io'))))return;
- const asset=file=>{const u=new URL(file,script.src);u.searchParams.set('v','3.0.2');return u.href;};
+ const asset=file=>{const u=new URL(file,script.src);u.searchParams.set('v','3.0.3');return u.href;};
  const base=new URL('.',script.src),config={shop,origin:origins[shop]},title=shop==='ee'?'Elektroenergy':'Lightee';
  const countText=n=>n+' '+(n===1?'produkt':n>=2&&n<=4?'produkty':'produktov');
  const money=n=>n==null?'Cena na detaile':new Intl.NumberFormat('sk-SK',{style:'currency',currency:'EUR'}).format(n);
@@ -61,5 +61,5 @@
  function bind(){document.querySelectorAll('[data-target="search"]').forEach(trigger=>{if(trigger.dataset.xsearchTrigger)return;trigger.dataset.xsearchTrigger='1';trigger.addEventListener('click',e=>{const field=document.querySelector('form[action*="ProductSearch"] input[name="string"],input[data-expanded-search]');if(field){e.preventDefault();e.stopImmediatePropagation();open(field,trigger);}},true);});document.querySelectorAll('form[action*="ProductSearch"] input[name="string"],input[data-expanded-search]').forEach(i=>{if(i.dataset.xsearchBound)return;i.dataset.xsearchBound='1';i.addEventListener('focus',()=>open(i));i.form?.addEventListener('submit',e=>{if(rows){e.preventDefault();e.stopImmediatePropagation();if(!opened)open(i);query=i.value;input.value=query;setFull();}},true);});}
  bind();const pageQuery=new URL(location.href).searchParams;if(pageQuery.get('xsearch')==='1'&&(preview||/^\/vyhladavanie\/?$/.test(location.pathname))){(async()=>{await dependencies();const initial=document.querySelector('input[data-xsearch-bound]');if(initial){initial.value=pageQuery.get('string')||'';open(initial);const state=window.EshopSearchState.decode(pageQuery.get('xs'));filters=state.filters;sort=state.sort;limit=state.limit;mountPage();render();}})().catch(()=>{});}window.addEventListener('pagehide',()=>{if(pageMode)try{sessionStorage.setItem('xsearch-scroll:'+shop+'|'+location.href,String(window.scrollY));}catch{}});
  const observer=new MutationObserver(()=>{clearTimeout(bind.timer);bind.timer=setTimeout(bind,100);});observer.observe(document.body,{childList:true,subtree:true});
- window.__eshopExpandedSearch={shop,open:()=>open(document.querySelector('input[data-xsearch-bound]')||input),close,refresh:()=>{rows=null;pending=null;return ensure(true);},version:'3.0.2'};
+ window.__eshopExpandedSearch={shop,open:()=>open(document.querySelector('input[data-xsearch-bound]')||input),close,refresh:()=>{rows=null;pending=null;return ensure(true);},version:'3.0.3'};
 })();

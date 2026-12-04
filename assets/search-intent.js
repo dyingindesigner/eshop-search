@@ -6,15 +6,18 @@ function type(text){const t=norm(text);if(/istic.?chranic|rcbo|kombinovan.{0,30}
  const patterns=[['mcb',/\bmcb\b|\bistic(?:e|ov|a)?\b/],['adapter',/\bredukci|\badapter|\bobjimk/],['charger',/\bnabijack|\bnabijeck/],['connector',/\bkonektor|\bspojk/],['strip',/\bpas(?:ik(?:y|ov)?|y|ov|ok|ka|ky)?\b/],['bulb',/\b(?:ziarov|zarov)k(?:a|y|u|ou|e|ach|am|ami|ov|iek)\b/],['battery',/\bbateri(?:a|e|i|u|ou)\b|\bbaterk[ayui]?\b/],['frame',/\bram(?:cek|ik)/],['socket',/\bzasuvk/],['cover',/\bkryt(?:ka|ky)?\b|\bprislusenstvo\b/]];
  let best;for(const[k,re]of patterns){const m=t.match(re);if(m&&(k!=='strip'||/\bled\b/.test(t))&&(!best||m.index<best.at))best={type:k,at:m.index};}return best?.type||null;}
 
-const titles={socket:'Pätica',ip:'Krytie',current:'Menovitý prúd',residual:'Reziduálny prúd',poles:'Počet pólov',curve:'Charakteristika',power:'Príkon',cct:'Teplota svetla',width:'Šírka pásika',batterySize:'Veľkosť batérie',timer:'Časovač',technology:'Technológia pásika',light:'Farba svetla',dimmable:'Stmievateľné'};
+const titles={socket:'Pätica',ip:'Krytie',voltage:'Napätie',current:'Menovitý prúd',residual:'Reziduálny prúd',poles:'Počet pólov',curve:'Charakteristika',power:'Príkon',cct:'Teplota svetla',width:'Šírka pásika',batterySize:'Veľkosť batérie',timer:'Časovač',technology:'Technológia pásika',light:'Farba svetla',dimmable:'Stmievateľné'};
 function specs(p){
  const facts={};const add=(k,v)=>{if(v!=null&&v!==''){if(!facts[k])facts[k]=[];if(!facts[k].includes(String(v)))facts[k].push(String(v));}};
  const name=norm(p.name),entries=Object.entries(p.params||{}),copy=norm((p.shortDescription||'')+' '+(p.description||''));
- const labelled=[...copy.matchAll(/\b(?:prud|vykon|prikon|patica|krytie|sirka)\s+(?:je\s+)?\d+(?:\.\d+)?\s*(?:ma|a|w|mm|cm|v|k)\b/g)].map(m=>m[0]).join(' ');
+ const labelled=[...copy.matchAll(/\b(?:prud|vykon|prikon|patica|krytie|sirka|napajanie|napatie)\s+(?:je\s+)?\d+(?:\.\d+)?\s*(?:ma|a|w|mm|cm|v|k)\b/g)].map(m=>m[0]).join(' ');
  const text=norm(p.name+' '+(type(p.name)==='mcb'?p.code:'')+' '+entries.map(([k,v])=>k+' '+[].concat(v).join(' ')).join(' ')+' '+labelled);
- const fieldText=(key,re)=>{const primary=norm(p.name+' '+entries.filter(([k])=>re.test(norm(k))).map(([k,v])=>k+' '+[].concat(v).join(' ')).join(' '));const pattern=key==='power'?/\d\s*w\b/:key==='residual'?/\d\s*ma\b/:/\d\s*a\b/;return primary+(pattern.test(primary)?'':' '+labelled);};
+ const fieldText=(key,re)=>{const primary=norm(p.name+' '+entries.filter(([k])=>re.test(norm(k))).map(([k,v])=>k+' '+[].concat(v).join(' ')).join(' '));const pattern=key==='voltage'?/\d\s*v\b/:key==='power'?/\d\s*w\b/:key==='residual'?/\d\s*ma\b/:/\d\s*a\b/;return primary+(pattern.test(primary)?'':' '+labelled);};
  const collect=(re,k,convert=m=>m[1],source=text)=>{for(const m of source.matchAll(re))add(k,convert(m));};
  collect(/\b(e\s*\d{2}|gu\s*\d{1,2}|g9|g4|g13|gx53)\b/g,'socket',m=>m[1].replace(/ /g,'').toUpperCase());collect(/\bip\s*(\d{2})\b/g,'ip',m=>'IP'+m[1]);
+ const voltage=fieldText('voltage',/napatie|napajanie/);collect(/(?:\b|ac|dc)(\d+(?:\.\d+)?)\s*v\b/g,'voltage',m=>+m[1]+' V',voltage);
+ const voltageRaw=String(p.name)+' '+entries.filter(([k])=>/napatie|napajanie/.test(norm(k))).map(([,v])=>[].concat(v).join(' ')).join(' ');
+ for(const m of voltageRaw.matchAll(/(?:\b|ac|dc)(\d+(?:[.,]\d+)?)\s*[-–—]\s*(\d+(?:[.,]\d+)?)\s*v\b/gi)){const lo=+m[1].replace(',','.'),hi=+m[2].replace(',','.');if(lo<hi)add('voltage',lo+'–'+hi+' V');}
  collect(/\b(\d+(?:\.\d+)?)\s*ma\b/g,'residual',m=>+m[1]+' mA',fieldText('residual',/rezidual|rozdielov|citlivost/));collect(/\b(\d+(?:\.\d+)?)\s*a\b/g,'current',m=>+m[1]+' A',fieldText('current',/^(?:(?:menovity|nominalny) )?prud(?: \[a\])?$/));
  for(const a of facts.current||[])if(parseFloat(a)>0&&parseFloat(a)<1)add('residual',+(parseFloat(a)*1000).toFixed(6)+' mA');
  if(['mcb','rcbo'].includes(type(p.name))){collect(/\b([bcd])[ .]*(\d{1,3})(?:\b|[/.])/g,'curve',m=>m[1].toUpperCase());for(const m of text.matchAll(/\b[bcd][ .]*(\d{1,3})(?:\b|[/.])/g))add('current',+m[1]+' A');}
@@ -41,6 +44,7 @@ function interpret(query,ignore=[]){
  text=text.replace(new RegExp('\\b(?:do|max(?:imalne)?|najviac)\\s*'+price+'\\b','g'),(_,n)=>{put('max',+n,'Cena do '+n+' €');return' ';});text=text.replace(new RegExp('\\b(?:od|min(?:imalne)?|najmenej)\\s*'+price+'\\b','g'),(_,n)=>{put('min',+n,'Cena od '+n+' €');return' ';});
  text=text.replace(/\b(?:na sklade|skladom|ihned k odberu)\b/g,()=>{put('stock',true,'Vlastný sklad');return' ';});text=text.replace(/\bbez casovaca\b/g,()=>{put('timer','Nie');return' ';});text=text.replace(/\bs casovacom\b/g,()=>{put('timer','Áno');return' ';});
  text=text.replace(/\b(e\s*\d{2}|gu\s*\d{1,2}|g9|g4|g13|gx53)\b/g,(_,v)=>{put('socket',v.replace(/ /g,'').toUpperCase());return' ';});text=text.replace(/\bip\s*(\d{2})\b/g,(_,v)=>{put('ip','IP'+v);return' ';});
+ text=text.replace(/\b(\d+(?:\.\d+)?)\s*v\b/g,(_,v)=>{put('voltage',+v+' V');return' ';});
  text=text.replace(/\b(\d+(?:\.\d+)?)\s*ma\b/g,(_,v)=>{put('residual',+v+' mA');return' ';});text=text.replace(/\b(\d+(?:\.\d+)?)\s*a\b/g,(_,v)=>{if(+v>0&&+v<1)put('residual',+(+v*1000).toFixed(6)+' mA');else put('current',+v+' A');return' ';});text=text.replace(/\b([bcd])[ .]*(\d{1,3})\b/g,(match,c,v)=>{if(!['mcb','rcbo'].includes(type(query))&&!/\b[1-4]\s*p\b/i.test(norm(query)))return match;put('curve',c.toUpperCase());put('current',+v+' A');return' ';});
  text=text.replace(/\b([1-4])\s*p\b/g,(_,v)=>{put('poles',v);return' ';});text=text.replace(/\b(\d+(?:\.\d+)?)\s*w\b/g,(_,v)=>{put('power',+v+' W');return' ';});text=text.replace(/\b(\d{4})\s*k\b/g,(_,v)=>{put('cct',v+' K');return' ';});
  const productType=type(text);if(productType)put('type',productType,types[productType]);if(productType==='connector')text=text.replace(/\b(\d+(?:\.\d+)?)\s*(mm|cm)\b/g,(_,v,u)=>{put('width',+(+v*(u==='cm'?10:1)).toFixed(6)+' mm');return' ';});
@@ -49,6 +53,6 @@ function interpret(query,ignore=[]){
  text=text.replace(/\b(?:istic.?chranic|rcbo|rccb|rcd)\b/g,' ');if(productType==='rcbo')text=text.replace(/\bkombinovany\s+(?:chranic|istic)\b/g,' ');
  return{text:text.trim(),requirements:[...new Map(requirements.map(r=>[r.key+'|'+r.value,r])).values()],type:productType};
 }
-function matches(p,r){if(r.ignored)return true;switch(r.key){case'type':return p._searchData.type===r.value;case'stock':return p.stock>0;case'min':return p.price!=null&&p.price>=r.value;case'max':return p.price!=null&&p.price<=r.value;default:return p._searchData.facts[r.key]?.includes(String(r.value))||false;}}
+function matches(p,r){if(r.ignored)return true;switch(r.key){case'type':return p._searchData.type===r.value;case'stock':return p.stock>0;case'min':return p.price!=null&&p.price>=r.value;case'max':return p.price!=null&&p.price<=r.value;case'voltage':return p._searchData.facts.voltage?.some(v=>{const m=v.match(/^([\d.]+)–([\d.]+) V$/);return v===r.value||m&&parseFloat(r.value)>=+m[1]&&parseFloat(r.value)<=+m[2];})||false;default:return p._searchData.facts[r.key]?.includes(String(r.value))||false;}}
 return{norm,type,types,titles,specs,interpret,matches};
 });
