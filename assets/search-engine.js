@@ -10,7 +10,7 @@ groups.push(['pasik','pasiky','pasikov','pas','pasy','pasov','pasky','pasok'],['
 const synonyms=Object.fromEntries(groups.flatMap(g=>g.map(w=>[w,g[0]]))),canon=w=>synonyms[w]||w;
 const stops=new Set(['a','aj','v','vo','na','do','pre','s','so','z','zo','od','k','ku','je','sa','pri']);
 const units=new Set(['a','ma','v','kv','w','kw','mw','kwh','hz','khz','mhz','lm','lx','k','m','cm','mm','mm2','m2','m3','kg','g','ah','mah','ks']);
-function words(v){const a=norm(v).match(/[a-z0-9]+(?:\.\d+)?/g)||[],out=[];for(let i=0;i<a.length;i++){let w=a[i];if(/^\d+(?:\.\d+)?$/.test(w)&&units.has(a[i+1]))w+=a[++i];else if(/^(?:[bcd]|ip|gu|e)$/.test(w)&&/^\d+$/.test(a[i+1]||''))w+=a[++i];out.push(canon(w));}return out;}
+function words(v){const a=norm(v).replace(/\b([bcd])\.(?=\d)/g,'$1').match(/[a-z0-9]+(?:\.\d+)?/g)||[],out=[];for(let i=0;i<a.length;i++){let w=a[i];if(/^\d+(?:\.\d+)?$/.test(w)&&units.has(a[i+1]))w+=a[++i];else if(/^(?:[bcd]|ip|gu|e)$/.test(w)&&/^\d+$/.test(a[i+1]||''))w+=a[++i];out.push(canon(w));}return out;}
 function tokens(v){return words(v).filter(t=>!stops.has(t));}
 function distance(a,b,max=2){if(a===b)return 0;if(Math.abs(a.length-b.length)>max)return max+1;let prev=Array.from({length:b.length+1},(_,i)=>i),older;for(let i=1;i<=a.length;i++){const row=[i];let min=i;for(let j=1;j<=b.length;j++){let n=Math.min(row[j-1]+1,prev[j]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));if(older&&i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])n=Math.min(n,older[j-2]+1);row[j]=n;min=Math.min(min,n);}if(min>max)return max+1;older=prev;prev=row;}return prev[b.length];}
 const budget=t=>/\d/.test(t)?0:t.length>=9?2:t.length>=5?1:0;
@@ -110,5 +110,5 @@ function search(index,q,filters={},sort='relevance',limit=24){
  const alternatives=[];if(!selected.length){for(const req of intent.requirements.filter(r=>!r.ignored).slice(0,8)){let count=0;for(const id of ids){const p=index[id];if(matched(p,filters)&&intent.requirements.every(r=>r===req||intentEngine.matches(p,r))&&evaluate(p,intent.text,plan,index))count++;}if(count)alternatives.push({key:req.key,label:'Bez podmienky „'+req.label+'“',count});}}
  return {total:selected.length,queryTotal:base.length,rows:selected.slice(0,Math.min(500,Math.max(1,limit))).map(r=>present(r.p,r)),facets,fuzzyCount:selected.filter(r=>r.edits>0).length,intent,suggestions:suggestions.slice(0,4),alternatives};
 }
-return{version:'3.0.1',interpret:intentEngine.interpret,specs:intentEngine.specs,productType:intentEngine.type,norm,compact,prepare,rank,search,near,distance,tokens,segments};
+return{version:'3.0.2',interpret:intentEngine.interpret,specs:intentEngine.specs,productType:intentEngine.type,norm,compact,prepare,rank,search,near,distance,tokens,segments};
 });

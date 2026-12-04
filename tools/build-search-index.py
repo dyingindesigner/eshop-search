@@ -181,7 +181,7 @@ def main():
         target.with_suffix('.json.gz').write_bytes(gzip.compress(encoded,mtime=0))
         audit.update(jsonBytes=len(encoded),gzipBytes=len(gzip.compress(encoded)),generatedAt=feed['generatedAt'])
         audits.append(audit)
-    (args.output_dir/'index-manifest.json').write_text(json.dumps({'version':'3.0.1','shops':audits},ensure_ascii=False,indent=2),encoding='utf-8')
+    (args.output_dir/'index-manifest.json').write_text(json.dumps({'version':'3.0.2','shops':audits},ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps(audits,ensure_ascii=True))
 
 if __name__=='__main__':
