@@ -1,0 +1,49 @@
+name: Refresh public search indexes
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */2 * * *'
+  push:
+    branches: [main]
+    paths: ['assets/**', 'tools/**', '.github/workflows/search-index.yml']
+permissions:
+  contents: read
+concurrency:
+  group: public-search-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build sanitized public indexes
+        env:
+          EE_SEARCH_MARKETING_URL: ${{ secrets.EE_SEARCH_MARKETING_URL }}
+          LIGHTEE_SEARCH_MARKETING_URL: ${{ secrets.LIGHTEE_SEARCH_MARKETING_URL }}
+        run: python3 tools/build-search-index.py --output-dir site/search-data
+      - name: Copy public assets only
+        run: |
+          mkdir -p site/assets
+          cp assets/expanded-search.js assets/expanded-search.css assets/search-engine.js assets/search-feed.js site/assets/
+          printf '%s' '<!doctype html><meta charset="utf-8"><title>Public product search</title><p>Verejné vyhľadávacie indexy EE a Lightee.</p>' > site/index.html
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+          retention-days: 1
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy clean indexes and public search assets
+        id: deployment
+        uses: actions/deploy-pages@v4
