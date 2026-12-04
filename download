@@ -1,5 +1,0 @@
-site/
-.env
-.env.*
-__pycache__/
-*.xml
