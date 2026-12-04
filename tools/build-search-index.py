@@ -14,7 +14,7 @@ import xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
 ORIGINS = {'ee': 'https://www.elektroenergy.sk', 'lightee': 'https://www.lightee.sk'}
-ALLOWED = {'code','ean','name','url','image','brand','category','price','stock','availability','visibility','params','shortDescription','description','unit'}
+ALLOWED = {'code','ean','name','url','image','brand','category','price','stock','availability','visibility','params','shortDescription','description','unit','minOrder','orderStep','packageAmount','measureAmount','measureUnit'}
 
 class PlainText(HTMLParser):
     def __init__(self):
@@ -133,15 +133,24 @@ def build(shop, body, now=None):
             brand=get('MANUFACTURER'),category=p.findtext('./CATEGORIES/DEFAULT_CATEGORY') or '',
             price=effective_price(p,now),stock=stock,unit=get('UNIT'),visibility=visibility,
             availability=get('AVAILABILITY_IN_STOCK' if stock is not None and stock > 0 else 'AVAILABILITY_OUT_OF_STOCK'),
+            minOrder=num(p.findtext('./STOCK/MINIMAL_AMOUNT')),
+            orderStep=num(p.findtext('./STOCK/MULTIPLE_AMOUNT')),
+            packageAmount=num(p.findtext('./UNIT_OF_MEASURE/PACKAGE_AMOUNT')),
+            measureAmount=num(p.findtext('./UNIT_OF_MEASURE/MEASURE_AMOUNT')),
+            measureUnit=plain(p.findtext('./UNIT_OF_MEASURE/MEASURE_AMOUNT_UNIT')),
             shortDescription=plain(get('SHORT_DESCRIPTION')),description=plain(get('DESCRIPTION')),params=params)
         assert set(row) == ALLOWED
         products.append(row)
     if not products: raise ValueError('No valid public products for ' + shop)
-    feed = dict(format='eshop-search-v2',shop=shop,origin=origin,generatedAt=now.isoformat(),products=products)
+    feed = dict(format='eshop-search-v3',shop=shop,origin=origin,generatedAt=now.isoformat(),products=products)
     audit = dict(shop=shop,inputProducts=len(root.findall('SHOPITEM')),publicProducts=len(products),omitted=omitted,
         internalNotesRemoved=note_count,sourceSha256=hashlib.sha256(body).hexdigest(),
         withShortDescription=sum(bool(p['shortDescription']) for p in products),withDescription=sum(bool(p['description']) for p in products),
-        withParameters=sum(bool(p['params']) for p in products),publicFields=sorted(ALLOWED))
+        withParameters=sum(bool(p['params']) for p in products),publicFields=sorted(ALLOWED),
+        missingShortDescription=sum(not p['shortDescription'] for p in products),
+        missingDescription=sum(not p['description'] for p in products),
+        missingParameters=sum(not p['params'] for p in products),
+        withMinimumOrder=sum(p['minOrder'] is not None and p['minOrder'] > 1 for p in products))
     return feed,audit
 
 def main():
@@ -172,7 +181,7 @@ def main():
         target.with_suffix('.json.gz').write_bytes(gzip.compress(encoded,mtime=0))
         audit.update(jsonBytes=len(encoded),gzipBytes=len(gzip.compress(encoded)),generatedAt=feed['generatedAt'])
         audits.append(audit)
-    (args.output_dir/'index-manifest.json').write_text(json.dumps({'version':'2.0.0','shops':audits},ensure_ascii=False,indent=2),encoding='utf-8')
+    (args.output_dir/'index-manifest.json').write_text(json.dumps({'version':'3.0.0','shops':audits},ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps(audits,ensure_ascii=True))
 
 if __name__=='__main__':
