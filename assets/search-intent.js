@@ -2,19 +2,23 @@
 'use strict';
 const norm=v=>String(v??'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/(\d)\s*[x×]\s*(?=\d)/g,'$1 x ').replace(/(\d)[,.](?=\d)/g,'$1.').replace(/[^a-z0-9.]+/g,' ').replace(/\.(?!\d)/g,' ').trim().replace(/ +/g,' ');
 const types={bulb:'Žiarovky',battery:'Batérie',charger:'Nabíjačky',connector:'Konektory a spojky',strip:'LED pásiky',mcb:'Ističe',rcd:'Prúdové chrániče',rcbo:'Ističochrániče',socket:'Zásuvky',frame:'Rámčeky',adapter:'Redukcie a adaptéry'};
-function type(text){const t=norm(text);if(/istic.?chranic|rcbo|kombinovan.{0,30}(?:chranic|istic)|chranic.{0,12}s istic/.test(t))return'rcbo';if(/\brccb\b|\brcd\b|prudov.{0,3} chranic/.test(t))return'rcd';if(/\bmcb\b|\bistic(?:e|ov|a)?\b/.test(t))return'mcb';if(/\bredukci|\badapter|\bobjimk/.test(t))return'adapter';if(/\bnabijack|\bnabijeck/.test(t))return'charger';if(/\bkonektor|\bspojk/.test(t))return'connector';if(/led (?:pasik|pasy|pasov|pas|pasky)/.test(t))return'strip';if(/\b(?:ziarov|zarov)k(?:a|y|u|ou|e|ach|am|ami|ov|iek)\b/.test(t))return'bulb';if(/\bbateri(?:a|e|i|u|ou)\b|\bbaterk[ayui]?\b/.test(t))return'battery';if(/\bram(?:cek|ik)/.test(t))return'frame';if(/\bzasuvk/.test(t))return'socket';return null;}
+function type(text){const t=norm(text);if(/istic.?chranic|rcbo|kombinovan.{0,30}(?:chranic|istic)|chranic.{0,12}s istic/.test(t))return'rcbo';if(/\brccb\b|\brcd\b|prudov.{0,3} chranic/.test(t))return'rcd';
+ const patterns=[['mcb',/\bmcb\b|\bistic(?:e|ov|a)?\b/],['adapter',/\bredukci|\badapter|\bobjimk/],['charger',/\bnabijack|\bnabijeck/],['connector',/\bkonektor|\bspojk/],['strip',/\bpas(?:ik(?:y|ov)?|y|ov|ok|ka|ky)?\b/],['bulb',/\b(?:ziarov|zarov)k(?:a|y|u|ou|e|ach|am|ami|ov|iek)\b/],['battery',/\bbateri(?:a|e|i|u|ou)\b|\bbaterk[ayui]?\b/],['frame',/\bram(?:cek|ik)/],['socket',/\bzasuvk/],['cover',/\bkryt(?:ka|ky)?\b|\bprislusenstvo\b/]];
+ let best;for(const[k,re]of patterns){const m=t.match(re);if(m&&(k!=='strip'||/\bled\b/.test(t))&&(!best||m.index<best.at))best={type:k,at:m.index};}return best?.type||null;}
+
 const titles={socket:'Pätica',ip:'Krytie',current:'Menovitý prúd',residual:'Reziduálny prúd',poles:'Počet pólov',curve:'Charakteristika',power:'Príkon',cct:'Teplota svetla',width:'Šírka pásika',batterySize:'Veľkosť batérie',timer:'Časovač',technology:'Technológia pásika',light:'Farba svetla',dimmable:'Stmievateľné'};
 function specs(p){
  const facts={};const add=(k,v)=>{if(v!=null&&v!==''){if(!facts[k])facts[k]=[];if(!facts[k].includes(String(v)))facts[k].push(String(v));}};
  const name=norm(p.name),entries=Object.entries(p.params||{}),copy=norm((p.shortDescription||'')+' '+(p.description||''));
  const labelled=[...copy.matchAll(/\b(?:prud|vykon|prikon|patica|krytie|sirka)\s+(?:je\s+)?\d+(?:\.\d+)?\s*(?:ma|a|w|mm|cm|v|k)\b/g)].map(m=>m[0]).join(' ');
  const text=norm(p.name+' '+(type(p.name)==='mcb'?p.code:'')+' '+entries.map(([k,v])=>k+' '+[].concat(v).join(' ')).join(' ')+' '+labelled);
- const collect=(re,k,convert=m=>m[1])=>{for(const m of text.matchAll(re))add(k,convert(m));};
+ const fieldText=(key,re)=>{const primary=norm(p.name+' '+entries.filter(([k])=>re.test(norm(k))).map(([k,v])=>k+' '+[].concat(v).join(' ')).join(' '));const pattern=key==='power'?/\d\s*w\b/:key==='residual'?/\d\s*ma\b/:/\d\s*a\b/;return primary+(pattern.test(primary)?'':' '+labelled);};
+ const collect=(re,k,convert=m=>m[1],source=text)=>{for(const m of source.matchAll(re))add(k,convert(m));};
  collect(/\b(e\s*\d{2}|gu\s*\d{1,2}|g9|g4|g13|gx53)\b/g,'socket',m=>m[1].replace(/ /g,'').toUpperCase());collect(/\bip\s*(\d{2})\b/g,'ip',m=>'IP'+m[1]);
- collect(/\b(\d+(?:\.\d+)?)\s*ma\b/g,'residual',m=>+m[1]+' mA');collect(/\b(\d+(?:\.\d+)?)\s*a\b/g,'current',m=>+m[1]+' A');
+ collect(/\b(\d+(?:\.\d+)?)\s*ma\b/g,'residual',m=>+m[1]+' mA',fieldText('residual',/rezidual|rozdielov|citlivost/));collect(/\b(\d+(?:\.\d+)?)\s*a\b/g,'current',m=>+m[1]+' A',fieldText('current',/^(?:(?:menovity|nominalny) )?prud(?: \[a\])?$/));
  for(const a of facts.current||[])if(parseFloat(a)>0&&parseFloat(a)<1)add('residual',+(parseFloat(a)*1000).toFixed(6)+' mA');
  collect(/\b([bcd])[ .]*(\d{1,3})(?:\b|[/.])/g,'curve',m=>m[1].toUpperCase());for(const m of text.matchAll(/\b[bcd][ .]*(\d{1,3})(?:\b|[/.])/g))add('current',+m[1]+' A');
- collect(/\b(\d)\s*p\b/g,'poles');collect(/\b(\d+(?:\.\d+)?)\s*w\b/g,'power',m=>+m[1]+' W');collect(/\b(\d{4})\s*k\b/g,'cct',m=>m[1]+' K');
+ collect(/\b(\d)\s*p\b/g,'poles');collect(/\b(\d+(?:\.\d+)?)\s*w\b/g,'power',m=>+m[1]+' W',fieldText('power',/^(?:vykon|prikon)(?: \[w\])?$/));collect(/\b(\d{4})\s*k\b/g,'cct',m=>m[1]+' K');
  if(type(p.name)==='connector')collect(/\b(\d+(?:\.\d+)?)\s*mm\b/g,'width',m=>+m[1]+' mm');if(/\bcob\b/.test(text))add('technology','COB');if(/\bsmd\b/.test(text))add('technology','SMD');
  if(/\brayovac\b/.test(name)){const m=name.match(/\b(10|13|312|675)\b/);if(m)add('batterySize',m[1]);}
  for(const [key,value]of entries){const k=norm(key),v=norm([].concat(value).join(' '));if(/pocet polov|^poly$/.test(k)){const m=v.match(/\b([1-4])\b/);if(m)add('poles',m[1]);}if(/velkost baterie/.test(k))add('batterySize',v);if(/casovac/.test(k)){if(/^(?:nie|ne|bez|0)$/.test(v))facts.timer=['Nie'];else if(/ano|yes|6.?18|\d+\s*h/.test(v))facts.timer=['Áno'];}}
@@ -42,7 +46,7 @@ function interpret(query,ignore=[]){
  const productType=type(text);if(productType)put('type',productType,types[productType]);if(productType==='connector')text=text.replace(/\b(\d+(?:\.\d+)?)\s*(mm|cm)\b/g,(_,v,u)=>{put('width',+(+v*(u==='cm'?10:1)).toFixed(6)+' mm');return' ';});
  if(/\brayovac\b/.test(text))text=text.replace(/\b(10|13|312|675)\b/,(_,v)=>{put('batterySize',v);return' ';});
  for(const [re,value]of [[/\btepl[ayoeu]+(?:\s+biel[ayoeu]+)?\b/g,'Teplá biela'],[/\bstuden[ayoeu]+(?:\s+biel[ayoeu]+)?\b/g,'Studená biela'],[/\bneutraln[ayoeu]+(?:\s+biel[ayoeu]+)?\b/g,'Neutrálna biela']])text=text.replace(re,()=>{put('light',value);return' ';});if(productType==='connector')text=text.replace(/\b(cob|smd)\b/g,(_,v)=>{put('technology',v.toUpperCase());return' ';});
- text=text.replace(/\b(?:istic.?chranic|rcbo)\b/g,'kombinovany chranic').replace(/\b(?:rccb|rcd)\b/g,'prudovy chranic');
+ text=text.replace(/\b(?:istic.?chranic|rcbo|rccb|rcd)\b/g,' ');if(productType==='rcbo')text=text.replace(/\bkombinovany\s+(?:chranic|istic)\b/g,' ');
  return{text:text.trim(),requirements:[...new Map(requirements.map(r=>[r.key+'|'+r.value,r])).values()],type:productType};
 }
 function matches(p,r){if(r.ignored)return true;switch(r.key){case'type':return p._searchData.type===r.value;case'stock':return p.stock>0;case'min':return p.price!=null&&p.price>=r.value;case'max':return p.price!=null&&p.price<=r.value;default:return p._searchData.facts[r.key]?.includes(String(r.value))||false;}}

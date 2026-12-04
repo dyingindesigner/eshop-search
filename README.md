@@ -1,6 +1,6 @@
 # eshop-search
 
-Public product search for Elektroenergy and Lightee, version 3.0.0. GitHub Actions builds isolated, allowlisted public indexes from the two private visible-only marketing URLs. No raw export, internal notes, credentials or customer data belongs in this repository.
+Public product search for Elektroenergy and Lightee, version 3.0.1. GitHub Actions builds isolated, allowlisted public indexes from the two private visible-only marketing URLs. No raw export, internal notes, credentials or customer data belongs in this repository.
 
 ## Installation
 
@@ -8,12 +8,12 @@ Keep the existing two Actions secrets and GitHub Pages configuration. After a su
 
 EE:
 ```html
-<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=3.0.0" data-shop="ee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/ee.json.gz"></script>
+<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=3.0.1" data-shop="ee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/ee.json.gz"></script>
 ```
 
 Lightee:
 ```html
-<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=3.0.0" data-shop="lightee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/lightee.json.gz"></script>
+<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=3.0.1" data-shop="lightee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/lightee.json.gz"></script>
 ```
 
 ## Behaviour
