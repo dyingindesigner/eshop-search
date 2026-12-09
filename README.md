@@ -1,6 +1,8 @@
 # EE and Lightee product search v4
 
-Release 4.0.0 for EE and Lightee. GitHub Actions builds fresh per-shop indexes and publishes the public assets to GitHub Pages. Both shop header tags remain disabled by the user; enable them separately after the deployment and a controlled live-theme check. Existing Actions secrets and visible-only source feeds are unchanged.
+Release 4.0.1 for EE and Lightee. GitHub Actions builds fresh per-shop indexes and publishes the public assets to GitHub Pages. Shop-specific header tags are managed separately in Shoptet; this repository does not enable or disable them. Existing Actions secrets and visible-only source feeds are unchanged.
+
+While custom search is active, native Shoptet suggestion popups are suppressed throughout typing, focus changes and Escape, including late responses rendered outside the form. Capture-phase input and keyboard handlers prevent competing native suggestion requests without cancelling ordinary typing or native form submission. Feed or stylesheet failure restores native suggestions and the original accessibility attributes. Destroying the enhancement restores the original behavior; xsearch=0 bypasses it completely.
 
 The original Shoptet search input, form action/method, hidden fields and standard /vyhladavanie/?string= route are preserved. Suggestions appear below the existing input; there is no modal, focus trap or page scroll lock. Results progressively enhance only #products-found, retaining the native page heading, shop navigation, category sidebar and footer. Native results remain available on feed failure; xsearch=0 bypasses the loader completely.
 
@@ -14,10 +16,10 @@ After review and successful deployment, replace the single commented tag per sho
 
 EE:
 ```html
-<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=4.0.0" data-shop="ee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/ee.json.gz"></script>
+<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=4.0.1" data-shop="ee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/ee.json.gz"></script>
 ```
 
 Lightee:
 ```html
-<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=4.0.0" data-shop="lightee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/lightee.json.gz"></script>
+<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=4.0.1" data-shop="lightee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/lightee.json.gz"></script>
 ```
