@@ -1,4 +1,9 @@
 /* Search v4: original Shoptet input, anchored suggestions, native results route. */
+[data-xsearch-native-results] .xsearch-native-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 18px}
+[data-xsearch-native-results] .xsearch-native-tools label{display:flex;align-items:center;gap:8px;margin:0;font:inherit}
+[data-xsearch-native-results] .xsearch-native-tools select{width:auto;min-width:170px;font:inherit}
+[data-xsearch-native-results] .xsearch-native-correction,.xsearch-native-loading,.xsearch-native-error{font:inherit}
+[data-xsearch-native-results] .pagination-wrapper{margin:20px 0;text-align:center}
 .xsearch[hidden],.xsearch [hidden]{display:none!important}
 .xsearch{--xs-accent:#d9303e;--xs-tint:#fff4f4;--xs-border:#e4e8ec;--xs-muted:#67727c;--xs-radius:8px;color:#26313a;background:#fff;font-family:inherit;font-size:14px;line-height:1.5;text-align:left;box-sizing:border-box}
 .xsearch--lightee{--xs-accent:#1076b7;--xs-tint:#eff7fb;--xs-radius:14px}

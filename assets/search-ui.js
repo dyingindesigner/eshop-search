@@ -3,7 +3,7 @@
  const shop=script.dataset.shop,origins={ee:'https://www.elektroenergy.sk',lightee:'https://www.lightee.sk'};if(!origins[shop])return;
  const preview=script.dataset.preview==='true';if(!preview&&location.origin!==origins[shop])return;
  const feed=new URL(script.dataset.feed||'',location.origin);if(!script.dataset.feed||/SEM_VLOZIT/.test(script.dataset.feed)||!(feed.origin===location.origin||feed.protocol==='https:'&&(feed.origin===new URL(script.src).origin||feed.origin===script.dataset.indexOrigin&&feed.hostname.endsWith('.github.io'))))return;
- const asset=file=>{const u=new URL(file,script.src);u.searchParams.set('v','4.0.2');return u.href;};
+ const asset=file=>{const u=new URL(file,script.src);u.searchParams.set('v','4.1.0');return u.href;};
  const base=new URL('.',script.src),config={shop,origin:origins[shop]},title=shop==='ee'?'Elektroenergy':'Lightee';
  const countText=n=>n+' '+(n===1?'produkt':n>=2&&n<=4?'produkty':'produktov');
  const money=n=>n==null?'Cena na detaile':new Intl.NumberFormat('sk-SK',{style:'currency',currency:'EUR'}).format(n);
@@ -33,7 +33,7 @@
  const popContent=el('div','xsearch__content'),popSide=el('aside','xsearch__side'),popMain=el('div','xsearch__main');
  const popResults=el('div','xsearch__products');popResults.id='xsearch-products';popResults.setAttribute('role','listbox');popResults.setAttribute('aria-label','Nájdené produkty');
  const popBottom=el('div','xsearch__bottom');popMain.append(popResults);popContent.append(popSide,popMain);pop.append(popStatus,popContent,popBottom);document.body.append(pop);
- let sourceInput,query='',active=-1,timer,revision=0,destroyed=false,nativeFallback=false;
+ let sourceInput,query='',active=-1,timer,revision=0,destroyed=false,nativeFallback=false,nativeResults;
  const listeners=[],bound=new Map();
  function listen(node,type,fn,opts){node.addEventListener(type,fn,opts);listeners.push(()=>node.removeEventListener(type,fn,opts));}
  function inputARIA(input){input.setAttribute('role','combobox');input.setAttribute('aria-controls',popResults.id);input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded',String(input===sourceInput&&!pop.hidden));}
@@ -93,6 +93,8 @@
  listen(window,'resize',position);listen(window,'scroll',position,true);
  bind();ownNative();
  const observer=new MutationObserver(records=>{if(records.every(r=>pop.contains(r.target)))return;clearTimeout(bind.timer);bind.timer=setTimeout(bind,100);});observer.observe(document.body,{childList:true,subtree:true});
- // Native Shoptet result pages, sorting, filters and pagination remain untouched.
- window.__eshopExpandedSearch={shop,version:'4.0.2',open:()=>{const i=[...document.querySelectorAll(SELECTOR)].find(i=>i.getClientRects().length);if(i){i.focus();show(i);}},close,refresh:async()=>{await cacheIndex(null,true);rows=null;pending=null;const data=await ensure(true);await cssReady;ownNative();return data;},destroy:()=>{destroyed=true;clearTimeout(timer);clearTimeout(bind.timer);clearTimeout(cssTimer);close();observer.disconnect();for(const off of listeners)off();restoreInputs();document.documentElement.classList.remove('xsearch-native-owned');pop.remove();css.remove();critical.remove();worker?.terminate();window.__eshopSearchLoading=false;delete window.__eshopExpandedSearch;}};
+ // Better matching; the displayed cards are real, current Shoptet HTML for this session.
+ async function enhanceNativeResults(){const u=new URL(location.href),isSearch=preview&&u.searchParams.has('string')||/^\/vyhladavanie\/?$/.test(location.pathname);if(!isSearch||!u.searchParams.get('string')?.trim()||script.dataset.results==='native')return;const target=document.querySelector('#products-found');if(!target)return;await loadJS('search-native-results.js');if(destroyed)return;nativeResults=window.EshopNativeResults.create({target,query:u.searchParams.get('string').slice(0,160),find,origin:config.origin,ready:cssReady,searchPath:preview?'/native-cards/'+shop+'/':'/vyhladavanie/',pageSize:preview?Number(script.dataset.resultsPageSize)||24:24});await nativeResults.render();}
+ enhanceNativeResults().catch(()=>{});
+ window.__eshopExpandedSearch={shop,version:'4.1.0',open:()=>{const i=[...document.querySelectorAll(SELECTOR)].find(i=>i.getClientRects().length);if(i){i.focus();show(i);}},close,refresh:async()=>{await cacheIndex(null,true);rows=null;pending=null;const data=await ensure(true);await cssReady;ownNative();return data;},destroy:()=>{destroyed=true;clearTimeout(timer);clearTimeout(bind.timer);clearTimeout(cssTimer);close();observer.disconnect();for(const off of listeners)off();restoreInputs();document.documentElement.classList.remove('xsearch-native-owned');nativeResults?.destroy();pop.remove();css.remove();critical.remove();worker?.terminate();window.__eshopSearchLoading=false;delete window.__eshopExpandedSearch;}};
 })();

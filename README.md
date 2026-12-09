@@ -1,23 +1,11 @@
-# EE and Lightee search suggestions 4.0.2
+# EE and Lightee search 4.1.0
 
-Only the suggestion dropdown is enhanced. Enter without a selected suggestion, the native search button and All results submit the original Shoptet form with its method, action and hidden fields intact. Full result pages, sorting, filters, pagination and native product cards are untouched. No custom result panel is mounted and no xs filter state is added.
+The same fuzzy matching runs in the suggestion dropdown and after Enter on /vyhladavanie/. Product cards retain the original Shoptet HTML and each shop theme. Native search forms and direct product links are preserved. Native suggestion popups are suppressed while the enhancement works, with original behavior restored on feed/CSS failure or destroy. xsearch=0 bypasses the enhancement. data-results="native" keeps the dropdown but disables result enhancement when explicitly needed.
 
-The dropdown retains fuzzy brand recovery (rayvc -> Rayovac), protected exact codes and technical numbers, keyboard navigation and direct product links. Explicitly selecting a correction updates the input; ordinary submission sends the text the visitor entered. Full-page matching is performed by Shoptet, so fuzzy dropdown matching does not change the native backend. Dropdown facets tied to the removed custom result page are not offered.
+The public index selects and ranks results. Existing native cards are reused; missing cards are read from this same shop by exact SKU, with a maximum of three parallel requests. Cards are scoped to this page and session, never cached in public indexes or persistent storage. Current native prices, cart IDs, availability and minimum quantities remain intact. Inline scripts and unsafe attributes are removed. A failed or mismatched card lookup leaves the original server results available.
 
-While the enhancement is working, native Shoptet suggestion popups stay suppressed across typing, Escape and late responses outside the form. Feed or CSS failure restores the original native suggestions and ARIA; destroy restores the original input behavior. xsearch=0 bypasses the enhancement.
+Sorting and 24-product pagination use the matching index. Navigation is URL-persisted; broad queries expose at most the first 500 matched products with a request to refine the query. Existing navigation, sidebar and footer are retained. The renderer reinitializes native card behavior and signals ShoptetDOMPageContentLoaded after insertion.
 
-GitHub Actions runs correctness and privacy checks, builds separate sanitized indexes from the existing repository secrets, verifies every code and unique EAN, then publishes to GitHub Pages. Source XML and secret feed URLs are never public. The existing two-hour refresh schedule is retained.
-
-Use one matching tag per shop. Replace the existing version; do not install a second copy. No extra stylesheet tag is required.
-
-EE:
-```html
-<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=4.0.2" data-shop="ee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/ee.json.gz"></script>
-```
-
-Lightee:
-```html
-<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=4.0.2" data-shop="lightee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/lightee.json.gz"></script>
-```
+GitHub Actions retains the existing private URL secrets, sanitized per-shop indexes, two-hour refresh schedule and all-code/unique-EAN checks. Source feeds and private data are not published. Shop header configuration is managed separately. Replace the existing single script tag version with ?v=4.1.0 to bypass older loader caches; do not install a second copy.
 
 Tests: node --test tests/*.test.cjs; python3 tests/search-index.test.py.

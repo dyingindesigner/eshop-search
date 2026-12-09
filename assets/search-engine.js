@@ -133,5 +133,5 @@ function search(index,q,filters={},sort='relevance',limit=24){
  const alternatives=[];if(!selected.length){for(const req of intent.requirements.filter(r=>!r.ignored).slice(0,8)){let count=0;for(const id of ids){const p=index[id];if(matched(p,filters)&&intent.requirements.every(r=>r===req||intentEngine.matches(p,r))&&evaluate(p,intent.text,plan,index))count++;}if(count)alternatives.push({key:req.key,label:'Bez podmienky „'+req.label+'“',count});}}
  return {total:selected.length,queryTotal:base.length,rows:selected.slice(0,Math.min(500,Math.max(1,limit))).map(r=>present(r.p,r)),facets,fuzzyCount:selected.filter(r=>r.edits>0).length,intent,corrections:recovery.corrections,correctedQuery:recovery.query,suggestions:suggestions.slice(0,4),alternatives};
 }
-return{version:'4.0.2',interpret:intentEngine.interpret,specs:intentEngine.specs,productType:intentEngine.type,norm,compact,prepare,rank,search,near,distance,tokens,segments};
+return{version:'4.1.0',interpret:intentEngine.interpret,specs:intentEngine.specs,productType:intentEngine.type,norm,compact,prepare,rank,search,near,distance,tokens,segments};
 });
