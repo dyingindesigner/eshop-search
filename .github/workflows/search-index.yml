@@ -37,7 +37,7 @@ jobs:
           from pathlib import Path
           data=json.loads(Path('site/search-data/index-manifest.json').read_text())
           with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as out:
-              out.write('## Public search 4.0.1\n\n')
+              out.write('## Public search 4.0.2\n\n')
               for shop in data['shops']:
                   out.write(f"- {shop['shop']}: {shop['publicProducts']} products; generated {shop['generatedAt']}; missing parameters: {shop['missingParameters']}; reused last-good index: {shop.get('reusedLastGood',False)}\n")
           PY
