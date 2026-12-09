@@ -17,9 +17,9 @@ const budget=t=>/\d/.test(t)?0:t.length>=9?2:t.length>=5?1:0;
 const near=(a,b)=>/\d/.test(a+b)?a===b:distance(a,b,budget(a))<=budget(a);
 const fields=[['code','Kód',20],['name','Názov',12],['brand','Značka',10],['shortDescription','Krátky popis',6],['description','Popis',3],['params','Parametre',2],['category','Kategória',1.5]];
 function prepare(rows){
- const postings=new Map(),lengths=new Map(),aliases=new Map(),literals=new Map();
+ const postings=new Map(),lengths=new Map(),aliases=new Map(),literals=new Map(),brands=new Set();
  const index=rows.map((row,id)=>{
-  const p={category:'',...row,params:{...(row.params||{})}},all=new Map(),facts=intentEngine.specs(row),type=intentEngine.type(row.name);for(const[k,v]of Object.entries(facts))if(!p.params[intentEngine.titles[k]])p.params[intentEngine.titles[k]]=v.length===1?v[0]:v;
+  const p={category:'',...row,params:{...(row.params||{})}},all=new Map(),facts=intentEngine.specs(row),type=intentEngine.type(row.name);for(const t of tokens(p.brand))if(/^[a-z]{4,}$/.test(t))brands.add(t);for(const[k,v]of Object.entries(facts))if(!p.params[intentEngine.titles[k]])p.params[intentEngine.titles[k]]=v.length===1?v[0]:v;
   for(const [map,key]of [[aliases,compact(p.code)],[literals,literal(p.code)]]){if(!map.has(key))map.set(key,[]);map.get(key).push(id);}
   for(const c of facts._conflicts)for(const k of Object.keys(p.params))if(c.field==='power'&&/^(?:vykon|prikon)$/.test(norm(k)))delete p.params[k];
   const data=fields.map(([name,label,weight])=>{
@@ -30,7 +30,27 @@ function prepare(rows){
   Object.defineProperty(p,'_searchData',{value:{id,fields:data,terms:all,code:compact(p.code),ean:compact(p.ean),literal:literal(p.code),facts,type}});return p;
  });
  for(const t of postings.keys()){if(!lengths.has(t.length))lengths.set(t.length,[]);lengths.get(t.length).push(t);}
- Object.defineProperty(index,'_search',{value:{postings,lengths,aliases,literals,cache:new Map()}});return index;
+ Object.defineProperty(index,'_search',{value:{postings,lengths,aliases,literals,brands,cache:new Map()}});return index;
+}
+// Learn brand vocabulary separately from product prose. A missing pair of letters
+// in Rayovac is recoverable; numeric model identifiers are never fuzzy-rewritten.
+function recoverBrands(index,q){
+ const corrections=[];
+ const query=q.split(/(\s+)/).map(part=>{
+  if(!/^[\p{L}]{4,}$/u.test(part))return part;
+  const t=norm(part);if(index._search.postings.has(t))return part;
+  const max=t.length>=5?2:1,options=[];
+  for(const w of index._search.brands){
+   if(w.startsWith(t)||Math.abs(w.length-t.length)>max)continue;
+   const edits=distance(t,w,max);
+   if(edits>max||edits===2&&(t.slice(0,2)!==w.slice(0,2)||t.length/w.length<.65))continue;
+   options.push({word:w,edits});
+  }
+  options.sort((a,b)=>a.edits-b.edits);
+  if(!options.length||options[1]?.edits===options[0].edits)return part;
+  corrections.push({from:part,to:options[0].word,edits:options[0].edits,kind:'brand'});return options[0].word;
+ }).join('');
+ return{query,corrections};
 }
 function expand(index,t,last){
  const meta=index._search,key=t+'|'+last;if(meta.cache.has(key))return meta.cache.get(key);
@@ -86,10 +106,11 @@ function present(p,r){
 }
 function search(index,q,filters={},sort='relevance',limit=24){
  q=String(q||'').slice(0,160).trim();const cq=compact(q),exact=index._search.literals.has(literal(q))||index.some(p=>p._searchData.ean&&p._searchData.ean===cq)||index._search.aliases.get(cq)?.length===1;
- const intent=exact?{text:q,requirements:[],type:null}:intentEngine.interpret(q,arr(filters.ignoreIntent));
+ const recovery=exact?{query:q,corrections:[]}:recoverBrands(index,q);
+ const intent=exact?{text:q,requirements:[],type:null}:intentEngine.interpret(recovery.query,arr(filters.ignoreIntent));
  const plan=queryPlan(index,intent.text),ids=new Set(plan.candidates);if(!q)index.forEach((_,i)=>ids.add(i));
  if(cq)for(const p of index)if(p._searchData.code===cq||p._searchData.ean===cq||cq.length>=3&&p._searchData.code.startsWith(cq))ids.add(p._searchData.id);
- const ranked=[...ids].map(id=>{const p=index[id];return{p,...(!q||!plan.ts.length&&intent.requirements.length?{score:1,edits:0,kind:'browse',hits:[]}:evaluate(p,exact?q:intent.text,plan,index))};}).filter(r=>r.score>0&&intent.requirements.every(req=>intentEngine.matches(r.p,req))),base=ranked.map(r=>r.p),selected=ranked.filter(r=>matched(r.p,filters));
+ const ranked=[...ids].map(id=>{const p=index[id],result=!q||!plan.ts.length&&intent.requirements.length?{score:1,edits:0,kind:'browse',hits:[]}:evaluate(p,exact?q:intent.text,plan,index);if(result&&recovery.corrections.length){result.edits+=recovery.corrections.reduce((sum,c)=>sum+c.edits,0);result.kind='fuzzy';}return{p,...result};}).filter(r=>r.score>0&&intent.requirements.every(req=>intentEngine.matches(r.p,req))&&recovery.corrections.every(c=>tokens(r.p.brand).includes(c.to)||!r.p.brand&&tokens(r.p.name).includes(c.to))),base=ranked.map(r=>r.p),selected=ranked.filter(r=>matched(r.p,filters));
  const relevance=(a,b)=>Number(b.score>=1000000)-Number(a.score>=1000000)||(a.score>=1000000&&b.score>=1000000?b.score-a.score:0)||a.edits-b.edits||b.score-a.score||Number(b.p.stock>0)-Number(a.p.stock>0)||a.p.name.localeCompare(b.p.name,'sk');
  selected.sort((a,b)=>sort==='price-up'?(a.p.price??Infinity)-(b.p.price??Infinity)||relevance(a,b):sort==='price-down'?(b.p.price??-Infinity)-(a.p.price??-Infinity)||relevance(a,b):sort==='stock'?Number(b.p.stock>0)-Number(a.p.stock>0)||relevance(a,b):relevance(a,b));
  const facets={brand:counts(base.filter(p=>matched(p,filters,'brand')),'brand'),category:counts(base.filter(p=>matched(p,filters,'category')),'category'),stock:base.filter(p=>p.stock>0&&matched(p,filters,'stock')).length,params:{}};
@@ -99,7 +120,9 @@ function search(index,q,filters={},sort='relevance',limit=24){
   for(const v of new Set([].concat(val||[])))if(v)map.set(v,(map.get(v)||0)+1);
  }
  const byType={mcb:['menovity prud','pocet polov','charakteristika'],rcd:['rezidualny prud','menovity prud','pocet polov','typ chranica'],rcbo:['rezidualny prud','menovity prud','pocet polov','charakteristika'],connector:['sirka pasika','technologia pasika'],bulb:['patica','prikon','farba svetla','teplota svetla','stmievatelne'],battery:['velkost baterie','oznacenie iec']};
- const preferred=byType[intent.type]||['farba svetla','farba','patica','vykon','krytie','napajanie','menovity prud','pocet polov'];
+ const typeCounts=new Map();for(const p of base)if(p._searchData.type)typeCounts.set(p._searchData.type,(typeCounts.get(p._searchData.type)||0)+1);
+ const leadingType=[...typeCounts].sort((a,b)=>b[1]-a[1])[0],contextType=intent.type||(leadingType&&leadingType[1]>=base.length*.6?leadingType[0]:null);
+ const preferred=byType[contextType]||['farba svetla','farba','patica','vykon','krytie','napajanie','menovity prud','pocet polov'];
  const priority=k=>preferred.indexOf(norm(k))<0?100:preferred.indexOf(norm(k));
  for(const k of [...new Set([...paramCounts.keys(),...Object.keys(filters.params||{})])].sort((a,b)=>priority(a)-priority(b)||a.localeCompare(b,'sk'))){
   const a=[...(paramCounts.get(k)||[])].map(([value,count])=>({value,count})).sort((a,b)=>b.count-a.count||a.value.localeCompare(b.value,'sk'));
@@ -108,7 +131,7 @@ function search(index,q,filters={},sort='relevance',limit=24){
  const ancestors=new Map();for(const p of base.filter(p=>matched(p,filters,'category'))){const parts=p.category.split(' > ');for(let n=1;n<=parts.length;n++){const key=parts.slice(0,n).join(' > ');if(key)ancestors.set(key,(ancestors.get(key)||0)+1);}}facets.category=[...ancestors].map(([value,count])=>({value,count})).sort((a,b)=>a.value.localeCompare(b.value,'sk'));
  const suggestions=[];if(q){if(!intent.requirements.length){const corrected=plan.ts.map((t,i)=>plan.expanded[i].find(o=>o.edits===0)?.term||[...plan.expanded[i]].sort((a,b)=>a.edits-b.edits)[0]?.term||t).join(' ');if(corrected&&norm(corrected)!==norm(intent.text))suggestions.push({query:corrected,kind:'Oprava zápisu'});}for(const r of selected.slice(0,3)){const name=r.p.name.split(/,(?![0-9])|–| - /)[0];if(!suggestions.some(s=>s.query===name))suggestions.push({query:name,kind:'Produktový názov'});}}
  const alternatives=[];if(!selected.length){for(const req of intent.requirements.filter(r=>!r.ignored).slice(0,8)){let count=0;for(const id of ids){const p=index[id];if(matched(p,filters)&&intent.requirements.every(r=>r===req||intentEngine.matches(p,r))&&evaluate(p,intent.text,plan,index))count++;}if(count)alternatives.push({key:req.key,label:'Bez podmienky „'+req.label+'“',count});}}
- return {total:selected.length,queryTotal:base.length,rows:selected.slice(0,Math.min(500,Math.max(1,limit))).map(r=>present(r.p,r)),facets,fuzzyCount:selected.filter(r=>r.edits>0).length,intent,suggestions:suggestions.slice(0,4),alternatives};
+ return {total:selected.length,queryTotal:base.length,rows:selected.slice(0,Math.min(500,Math.max(1,limit))).map(r=>present(r.p,r)),facets,fuzzyCount:selected.filter(r=>r.edits>0).length,intent,corrections:recovery.corrections,correctedQuery:recovery.query,suggestions:suggestions.slice(0,4),alternatives};
 }
-return{version:'3.0.4',interpret:intentEngine.interpret,specs:intentEngine.specs,productType:intentEngine.type,norm,compact,prepare,rank,search,near,distance,tokens,segments};
+return{version:'4.0.0',interpret:intentEngine.interpret,specs:intentEngine.specs,productType:intentEngine.type,norm,compact,prepare,rank,search,near,distance,tokens,segments};
 });

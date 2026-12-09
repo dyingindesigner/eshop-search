@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const engine=require('../assets/search-engine');
 const source=process.argv[2]||'data/search-preview-v3',output=process.argv[3]||'data/search-design/v3/validation.json';
-const report={version:'3.0.4',checkedAt:new Date().toISOString(),shops:[],gates:[]};
+const report={version:engine.version,checkedAt:new Date().toISOString(),shops:[],gates:[]};
 for(const shop of ['ee','lightee']){
  const data=JSON.parse(fs.readFileSync(path.join(source,shop+'.json'),'utf8')),start=performance.now(),index=engine.prepare(data.products),buildMs=performance.now()-start,times=[],failures=[];
  const lookup=q=>{const t=performance.now(),r=engine.search(index,q);times.push(performance.now()-t);return r;};

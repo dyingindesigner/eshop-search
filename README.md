@@ -1,38 +1,23 @@
-# eshop-search
+# EE and Lightee product search v4
 
-Public product search for Elektroenergy and Lightee, version 3.0.4. GitHub Actions builds isolated, allowlisted public indexes from the two private visible-only marketing URLs. No raw export, internal notes, credentials or customer data belongs in this repository.
+Release 4.0.0 for EE and Lightee. GitHub Actions builds fresh per-shop indexes and publishes the public assets to GitHub Pages. Both shop header tags remain disabled by the user; enable them separately after the deployment and a controlled live-theme check. Existing Actions secrets and visible-only source feeds are unchanged.
 
-## Installation
+The original Shoptet search input, form action/method, hidden fields and standard /vyhladavanie/?string= route are preserved. Suggestions appear below the existing input; there is no modal, focus trap or page scroll lock. Results progressively enhance only #products-found, retaining the native page heading, shop navigation, category sidebar and footer. Native results remain available on feed failure; xsearch=0 bypasses the loader completely.
 
-Keep the existing two Actions secrets and GitHub Pages configuration. After a successful build/deploy, replace the existing search tag in each shop header with its single shop-specific tag below. Do not add a second initialization tag. CSS and dependencies load automatically.
+Brand vocabulary is learned from each shop index. A bounded two-letter recovery handles rayvc -> rayovac, with one-letter recovery for short brands. Ambiguous corrections are not silently applied. Exact SKU/EAN and numeric technical requirements stay protected. Corrected brand queries pass through size/price/stock interpretation before matching.
+
+Filters, sort and result count are URL-persisted when active. Relevant parameter filters are chosen from the dominant result type; selected facets remain visible. Rendering is capped at 500 products per broad query with an explicit request to refine filters. Search counts cover the full match set. Prices are public VAT-inclusive snapshots; product detail and checkout remain authoritative. There are no product writes, XML imports, analytics or AI chat.
+
+Local checks: node --test tests/*.test.cjs; python3 tests/search-index.test.py. The workflow retains per-shop allowlisted indexes, private feed URL secrets, scheduled refreshes, every exact SKU/unique EAN validation and a 24-hour freshness limit. No raw HTML fixtures, XML source or private feed URL belongs in this repository.
+
+After review and successful deployment, replace the single commented tag per shop with the matching v4 tag below; never load two versions together. Keep comments while testing locally.
 
 EE:
 ```html
-<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=3.0.4" data-shop="ee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/ee.json.gz"></script>
+<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=4.0.0" data-shop="ee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/ee.json.gz"></script>
 ```
 
 Lightee:
 ```html
-<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=3.0.4" data-shop="lightee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/lightee.json.gz"></script>
+<script defer src="https://dyingindesigner.github.io/eshop-search/assets/expanded-search.js?v=4.0.0" data-shop="lightee" data-index-origin="https://dyingindesigner.github.io" data-feed="https://dyingindesigner.github.io/eshop-search/search-data/lightee.json.gz"></script>
 ```
-
-## Behaviour
-
-- Literal SKU wins before punctuation-normalized aliases; code/EAN digits are never corrected.
-- Recognizes Slovak product types, corner-connector synonyms, E 27 / GU 10 / IP 44, units, price ceilings/floors, own-stock intent, battery size and timer exclusions.
-- Technical constraints stay mandatory. Unknown or conflicting facts are not guessed; alternatives require an explicit customer action.
-- Multi-select contextual facets, category ancestors, removable chips, price sorting and URL-persisted full results inside the native shop layout.
-- Public prices including VAT, own-stock distinction and actual feed minimum order; no inferred pack size or order increment.
-- Lazy dependencies, a Web Worker, gzip/JSON fallback, a shop-separated 15-minute cache, damaged-cache retry and native search fallback.
-- Complete result counts announced through a polite status region; initial ArrowUp selects the final option.
-- No behavioural analytics, AI chat, external search service, customer-specific pricing or product writes.
-
-Full results use the shop's existing /vyhladavanie/ route with xsearch=1. The xs parameter stores filters/sort/page size. Native search remains available through the fallback link. Results and displayed stock/prices are periodic snapshots; the detail and checkout remain authoritative.
-
-## Checks and monitoring
-
-Every deployment runs Node/Python regression tests, then checks every public SKU and unique EAN on both new indexes. A failed build never publishes an incomplete pair. If a shop feed download fails, a still-valid previous public index can be reused for at most 24 hours, with its original timestamp and a visible refresh warning; no private data or access restrictions are bypassed. The Pages home shows generation times and validation totals; Actions summaries also report missing fields. Scheduled runs are every two hours, subject to GitHub queueing and the public-repository inactivity policy. Check Actions if the status page is stale; no separate alert subscription was created.
-
-Missing catalogue specifications require manufacturer-backed source data. This release adds interpretation and conflict detection, not a bulk manufacturer certification of existing copy. Source facts, prices and categories are never copied between shops automatically.
-
-Local checks: node --test tests/*.test.cjs; python3 tests/search-index.test.py. Build: python3 tools/build-search-index.py --output-dir site/search-data. Validate: node tools/validate-search.cjs site/search-data site/search-data/validation.json.
